@@ -7,11 +7,11 @@ dark armor, and neon equalizer accents.
 ## Status
 
 This repository contains an original 3D concept and a Blender rigging script,
-not an installable Deadlock mod. `rig_bassline_in_blender.py` fits the OBJ to a
-local Dynamo reference skeleton and exports a rigged FBX for ModelDoc. The
-reference model and generated FBX/Blend files stay outside this repository.
-The result has not been compiled or tested in-game. It does not include game
-assets, music, or character assets from other creators.
+not an installable Deadlock mod yet. The model has been fitted to Dynamo's
+skeleton and exported as an FBX for ModelDoc. The FBX, Blender project, and
+Dynamo reference stay outside this repository. The FBX still needs to be
+imported and saved through ModelDoc, compiled, packaged, and tested in-game.
+It does not include Valve meshes, music, or other creators' character assets.
 
 ## Generate the concept
 
@@ -32,8 +32,12 @@ exec(compile(open(r"C:\Repos\Mods\Deadlock\deadlock-mr-wobble-dynamo\rig_basslin
 ```
 
 The script saves `bassline_dynamo.blend` and `bassline_dynamo.fbx` under
-`C:\Repos\Mods\Deadlock\tools\bassline-dynamo`. Open the FBX in ModelDoc to
-finish the Source 2 model definition and compile it for the game.
+`C:\Repos\Mods\Deadlock\tools\bassline-dynamo`. The FBX is staged in the SDK
+addon at
+`C:\Repos\Mods\Deadlock\tools\Reduced_CSDK_13\content\citadel_addons\bassline_dynamo\models`.
+Import the FBX through ModelDoc and save the resulting model document there;
+the Resource Compiler cannot resolve a raw FBX when it is listed directly as
+a `RenderMeshFile`. Then compile and package the addon using CSDK 13.
 Coordinates are a design reference, not verified Deadlock model units.
 
 ## Remaining work
