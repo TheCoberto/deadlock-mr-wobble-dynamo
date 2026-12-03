@@ -6,9 +6,12 @@ dark armor, and neon equalizer accents.
 
 ## Status
 
-This repository contains an **unrigged 3D concept**, not an installable Deadlock
-mod. The model has not been fitted to Dynamo's skeleton or tested in-game. It
-does not include game assets, music, or character assets from other creators.
+This repository contains an original 3D concept and a Blender rigging script,
+not an installable Deadlock mod. `rig_bassline_in_blender.py` fits the OBJ to a
+local Dynamo reference skeleton and exports a rigged FBX for ModelDoc. The
+reference model and generated FBX/Blend files stay outside this repository.
+The result has not been compiled or tested in-game. It does not include game
+assets, music, or character assets from other creators.
 
 ## Generate the concept
 
@@ -20,6 +23,17 @@ Run in PowerShell from the repository root:
 
 The generated `concept\bassline.obj` and `concept\bassline.mtl` are also included
 in the repository. Import the OBJ into Blender, keeping the MTL beside it to see the material colors.
+
+After installing the community SDK and exporting the Dynamo reference GLB with
+Source 2 Viewer, run the Blender rigging script from Blender's Python Console:
+
+```python
+exec(compile(open(r"C:\Repos\Mods\Deadlock\deadlock-mr-wobble-dynamo\rig_bassline_in_blender.py", encoding="utf-8").read(), "rig_bassline_in_blender.py", "exec"))
+```
+
+The script saves `bassline_dynamo.blend` and `bassline_dynamo.fbx` under
+`C:\Repos\Mods\Deadlock\tools\bassline-dynamo`. Open the FBX in ModelDoc to
+finish the Source 2 model definition and compile it for the game.
 Coordinates are a design reference, not verified Deadlock model units.
 
 ## Remaining work

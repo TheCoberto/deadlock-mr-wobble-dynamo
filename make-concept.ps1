@@ -119,9 +119,9 @@ foreach ($side in @(-1, 1)) {
     Add-Ellipsoid "${label}_earcup" 'rubber' ($side * 0.43) -0.01 2.17 0.14 0.30 0.27
     Add-Ellipsoid "${label}_earcup_light" 'orange' ($side * 0.52) -0.17 2.17 0.055 0.055 0.13
     Add-Ellipsoid "${label}_shoulder" 'shell' ($side * 0.67) 0 1.72 0.27 0.32 0.30
-    Add-Ellipsoid "${label}_arm" 'jacket' ($side * 0.83) 0 1.36 0.23 0.25 0.42
-    Add-Ellipsoid "${label}_cuff" 'metal' ($side * 0.86) -0.02 1.07 0.24 0.26 0.13
-    Add-Ellipsoid "${label}_hand" 'rubber' ($side * 0.86) -0.05 0.94 0.22 0.23 0.20
+    Add-Ellipsoid "${label}_arm" 'jacket' ($side * 0.86) 0 1.74 0.33 0.25 0.24
+    Add-Ellipsoid "${label}_cuff" 'metal' ($side * 1.11) -0.02 1.74 0.13 0.26 0.24
+    Add-Ellipsoid "${label}_hand" 'rubber' ($side * 1.27) -0.05 1.74 0.19 0.23 0.18
     Add-Ellipsoid "${label}_leg" 'shell' ($side * 0.37) 0.02 0.55 0.28 0.30 0.48
     Add-Ellipsoid "${label}_boot" 'rubber' ($side * 0.37) -0.10 0.19 0.31 0.40 0.19
     Add-Ellipsoid "${label}_boot_light" 'cyan' ($side * 0.37) -0.44 0.20 0.20 0.035 0.045
