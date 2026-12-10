@@ -71,8 +71,8 @@ if ($source -match 'name = "clothes') { throw 'Could not remove the clothes mesh
 # bag swings. Each joint springs back towards the animated pose (goal strength)
 # and is softer further out along the chain, so the belly wobbles and settles.
 $bellyJoints = @(
-    @('belly_1', '', 0.60, 0.12), @('belly_2', 'belly_1', 0.45, 0.10), @('belly_3', 'belly_2', 0.35, 0.08),
-    @('belly_4', 'belly_3', 0.30, 0.06), @('belly_5', 'belly_4', 0.25, 0.05), @('belly_end', 'belly_5', 0.20, 0.04))
+    @('belly_1', '', 0.45, 0.08), @('belly_2', 'belly_1', 0.32, 0.06), @('belly_3', 'belly_2', 0.25, 0.05),
+    @('belly_4', 'belly_3', 0.20, 0.04), @('belly_5', 'belly_4', 0.16, 0.03), @('belly_end', 'belly_5', 0.12, 0.02))
 $jointText = foreach ($j in $bellyJoints) {
     $parent = if ($j[1]) { "joint_parent = `"$($j[1])`"" } else { '' }
 @"

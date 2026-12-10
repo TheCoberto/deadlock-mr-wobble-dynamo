@@ -127,19 +127,31 @@ head_top = joint("head_end").z
 # Where the sleeve and the trouser leg end.
 sleeve_end = elbow.lerp(wrist, 0.90)
 trouser_end = knee.lerp(ankle, 0.80)
-ARM_RADII = (0.235, 0.175, 0.125)
-LEG_RADII = (0.30, 0.215, 0.15)
+# How stout he is. 1.0 was 0.8.0; smaller keeps his height and joints but
+# narrows the belly, hips and chest front to back and side to side.
+GIRTH = 0.75
+BELLY = 0.88   # the belly shrinks this much more on top of GIRTH
+ARM_RADII = tuple(r * 0.85 for r in (0.235, 0.175, 0.125))
+LEG_RADII = tuple(r * 0.85 for r in (0.30, 0.215, 0.15))
+
+
+def body(centre, radii, extra=1.0):
+    """A torso ellipsoid, scaled in towards the spine by GIRTH."""
+    x, y, z = centre
+    rx, ry, rz = radii
+    g = GIRTH * extra
+    return (x, y * g, z), (rx * g, ry * g, rz * (0.5 + 0.5 * g))
 
 # Suit: one huge pear-shaped belly that hangs over the legs, a softer chest
 # resting on top of it, sloping shoulders that run straight into fat arms.
 bm = bmesh.new()
-add_ellipsoid(bm, (0.0, -0.14, 1.02), (0.78, 0.64, 0.60))        # belly
-add_ellipsoid(bm, (0.0, -0.22, 0.88), (0.68, 0.58, 0.48))        # lower belly, hangs forward
-add_ellipsoid(bm, (0.0, 0.03, 0.86), (0.64, 0.46, 0.42))         # hips and seat
-add_ellipsoid(bm, (0.0, 0.00, 1.60), (0.54, 0.42, 0.36))         # ribcage
-add_ellipsoid(bm, (0.0, 0.10, 1.45), (0.56, 0.36, 0.42))         # back
+add_ellipsoid(bm, *body((0.0, -0.14, 1.02), (0.78, 0.64, 0.60), BELLY))        # belly
+add_ellipsoid(bm, *body((0.0, -0.22, 0.88), (0.68, 0.58, 0.48), BELLY))        # lower belly, hangs forward
+add_ellipsoid(bm, *body((0.0, 0.03, 0.86), (0.64, 0.46, 0.42)))         # hips and seat
+add_ellipsoid(bm, *body((0.0, 0.00, 1.60), (0.54, 0.42, 0.36)))         # ribcage
+add_ellipsoid(bm, *body((0.0, 0.10, 1.45), (0.56, 0.36, 0.42)))         # back
 add_ellipsoid(bm, (0.0, -0.08, 1.87), (0.37, 0.34, 0.13))        # neck base
-add_ellipsoid(bm, (0.0, -0.23, 1.60), (0.50, 0.24, 0.23))        # chest, overhangs the belly
+add_ellipsoid(bm, *body((0.0, -0.23, 1.60), (0.50, 0.24, 0.23)))        # chest, overhangs the belly
 for side in (1, -1):
     flip = (lambda p: Vector(p)) if side > 0 else (lambda p: mirror(Vector(p)))
     tilt = Matrix.Rotation(math.radians(-24 * side), 4, "Y")
@@ -673,22 +685,32 @@ arm_mask = (1.0 - smoothstep(1.10, 1.50, distance / radius)) * smoothstep(0.32, 
 distance, _, _, radius = polyline(mirrored, [tuple(hip), tuple(knee), tuple(ankle)], LEG_RADII)
 # The belly hangs over the thighs. A stride should swing the legs under the
 # belly, not drag the belly along with them.
-belly_centre, belly_radii = np.array((0.0, -0.14, 1.00)), np.array((0.78, 0.66, 0.62))
+belly_centre, belly_radii = (np.array(v) for v in body((0.0, -0.14, 1.00), (0.78, 0.66, 0.62), BELLY))
 depth = np.linalg.norm((points - belly_centre) / belly_radii, axis=1)
 leg_mask = (1.0 - smoothstep(1.10, 1.50, distance / radius)) * (1.0 - smoothstep(0.80, 1.05, points[:, 2]))
 leg_mask *= smoothstep(0.90, 1.12, depth) * (1.0 - arm_mask)
 torso = 1.0 - arm_mask - leg_mask
 z = points[:, 2]
-low = 1.0 - np.clip((z - 0.75) / 0.40, 0.0, 1.0)
-high = np.clip((z - 1.45) / 0.40, 0.0, 1.0)
 block = arm_weights * arm_mask[:, None] + leg_weights * leg_mask[:, None]
-block[:, column["pelvis"]] += torso * low
-block[:, column["collar"]] += torso * high
-block[:, column["main_sphere"]] += torso * (1.0 - low - high)
+# The torso blends up the whole spine, a bone per band with soft overlaps, so
+# it bends and twists through its length instead of moving as two blocks.
+SPINE = [("pelvis", 0.80), ("spine_0", 1.10), ("main_sphere", 1.40), ("collar", 1.72), ("neck_0", 1.98)]
+heights = [h for _, h in SPINE]
+for index, (name, _) in enumerate(SPINE):
+    if name in column:
+        band = np.interp(z, heights, np.eye(len(SPINE))[index])
+        block[:, column[name]] += torso * band
+# The shoulders ride the collarbones, so they lift and roll with the arms.
+shoulder = 0.75 * torso * smoothstep(0.16, 0.42, mirrored[:, 0]) * smoothstep(1.52, 1.78, z)
+for side, on_side in (("L", suit_left), ("R", ~suit_left)):
+    if f"clavicle_{side}" in column:
+        take = shoulder * on_side
+        block *= (1.0 - take)[:, None]
+        block[:, column[f"clavicle_{side}"]] += take
 # The front of the belly rides Dynamo's belly chain, so it bounces with his
 # belly bumps and jiggle. Deeper into the belly hands over to bones further
 # down the chain; the back and sides stay on the torso.
-front = np.clip((-points[:, 1] + 0.05) / 0.55, 0.0, 1.0)
+front = np.clip((-points[:, 1] / (GIRTH * BELLY) + 0.05) / 0.55, 0.0, 1.0)
 belly_share = 0.95 * torso * front * smoothstep(0.42, 0.62, z) * (1.0 - smoothstep(1.30, 1.50, z))
 block *= (1.0 - belly_share)[:, None]
 inner, outer = 1.0 - smoothstep(0.25, 0.45, front), smoothstep(0.60, 0.80, front)

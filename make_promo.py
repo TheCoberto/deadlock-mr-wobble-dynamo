@@ -1,9 +1,16 @@
 """Renders the promo image promo/bassline_promo.png from the rigged .blend.
 
     blender -b --factory-startup --python make_promo.py
+
+With the environment variable BASSLINE_PROMO_COMPARE=1 it renders
+promo/bassline_vs_dynamo.png instead: Bassline beside the original Dynamo, in
+the same pose, for a size comparison. That needs Dynamo exported with his
+textures (Source 2 Viewer, --gltf_textures_adapt) to
+..\tools\dynamo-wip-reference\textured\dynamo.glb, outside this repository.
 """
 import bpy
 import math
+import os
 from mathutils import Matrix, Vector
 from pathlib import Path
 
@@ -18,19 +25,46 @@ armature.hide_render = True
 armature.data.pose_position = "POSE"
 
 
-def turn(bone, axis, degrees):
-    pose_bone = armature.pose.bones[bone]
+COMPARE = os.environ.get("BASSLINE_PROMO_COMPARE") == "1"
+
+
+def turn(bone, axis, degrees, rig=None):
+    rig = rig or armature
+    pose_bone = rig.pose.bones[bone]
     head = pose_bone.matrix.to_translation()
     pose_bone.matrix = (Matrix.Translation(head) @ Matrix.Rotation(math.radians(degrees), 4, axis)
                         @ Matrix.Translation(-head) @ pose_bone.matrix)
     bpy.context.view_layer.update()
 
 
-# A relaxed, slightly swaggering stance.
-turn("arm_upper_L", "Y", 30); turn("arm_upper_L", "Z", 12); turn("arm_lower_L", "Z", 28)
-turn("arm_upper_R", "Y", -16); turn("arm_upper_R", "Z", -10); turn("arm_lower_R", "Z", -40)
-turn("head", "Z", 14); turn("head", "Y", 5)
-turn("main_sphere", "Y", 3)
+
+
+def stance(rig=None):
+    """A relaxed, slightly swaggering stance."""
+    turn("arm_upper_L", "Y", 30, rig); turn("arm_upper_L", "Z", 12, rig); turn("arm_lower_L", "Z", 28, rig)
+    turn("arm_upper_R", "Y", -16, rig); turn("arm_upper_R", "Z", -10, rig); turn("arm_lower_R", "Z", -40, rig)
+    turn("head", "Z", 14, rig); turn("head", "Y", 5, rig)
+    turn("main_sphere", "Y", 3, rig)
+
+
+stance()
+if COMPARE:
+    # The original Dynamo on the left, Bassline on the right, same pose and scale.
+    armature.location.x = 1.15
+    before = set(scene.objects)
+    bpy.ops.import_scene.gltf(filepath=str(root / "tools/dynamo-wip-reference/textured/dynamo.glb"))
+    imported = [o for o in scene.objects if o not in before]
+    for obj in imported:   # full-detail body only (the gun would float)
+        if obj.type == "MESH" and any(k in obj.name.lower() for k in ("lod", "physics", "gun")):
+            bpy.data.objects.remove(obj, do_unlink=True)
+    dynamo = next(o for o in scene.objects if o not in before and o.type == "ARMATURE")
+    dynamo.hide_render = True
+    dynamo.animation_data_clear()
+    for pose_bone in dynamo.pose.bones:
+        pose_bone.matrix_basis = Matrix.Identity(4)
+    dynamo.location.x = -1.25
+    bpy.context.view_layer.update()
+    stance(dynamo)
 
 # The glyph glows.
 material = bpy.data.materials["bassline"]
@@ -118,6 +152,8 @@ camera = bpy.data.objects.new("camera", camera_data)
 scene.collection.objects.link(camera)
 scene.camera = camera
 eye, target = Vector((1.6, -8.5, 1.25)), Vector((0.0, 0.0, 1.55))
+if COMPARE:
+    eye, target = Vector((0.6, -9.6, 1.3)), Vector((0.0, 0.0, 1.45))
 camera.location = eye
 camera.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()
 
@@ -148,6 +184,6 @@ except Exception as error:
     print("bloom not set:", error)
 
 scene.render.image_settings.file_format = "PNG"
-scene.render.filepath = str(out / "bassline_promo.png")
+scene.render.filepath = str(out / ("bassline_vs_dynamo.png" if COMPARE else "bassline_promo.png"))
 bpy.ops.render.render(write_still=True)
 print("Saved", scene.render.filepath)

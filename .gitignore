@@ -17,3 +17,6 @@ prof_dynamo*
 Thumbs.db
 .DS_Store
 .vscode/
+
+# Renders that include Valve's own Dynamo model
+promo/bassline_vs_dynamo.png
