@@ -1,0 +1,14 @@
+"Layer0"
+{
+	"shader"	"pbr.vfx"
+	"F_USE_NPR_LIGHTING"	"1"
+	"g_vColorTint1"	"[1.0 1.0 1.0 0.0]"
+	"TextureColor1"	"materials/bassline/bassline_color.png"
+	"TextureMetalness1"	"[0.0 0.0 0.0 0.0]"
+	"TextureNprOutlineMask1"	"[0.678 0.678 0.678 0.0]"
+	"F_SELF_ILLUM"	"1"
+	"TextureSelfIllumMask1"	"materials/bassline/bassline_glow.png"
+	"g_flSelfIllumScale1"	"3.0"
+	"g_flSelfIllumAlbedoFactor1"	"1.0"
+	"g_vSelfIllumTint1"	"[1.0 0.25 0.63 0.0]"
+}

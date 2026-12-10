@@ -1,0 +1,19 @@
+# Build output (attach release VPKs to a release instead of committing them)
+dist/
+
+# Blender backups and local working files
+*.blend1
+*.blend@
+
+# Valve / third-party assets must never be committed
+*.vmdl_c
+*.vmat_c
+*.vtex_c
+*.dmx
+*.glb
+prof_dynamo*
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/

@@ -1,54 +1,94 @@
 # Bassline Dynamo
 
-An original, dubstep-inspired character concept for a cosmetic Dynamo replacement.
-The design is a chunky sound-system operator with a speaker chest, headphones,
-dark armor, and neon equalizer accents.
+A cosmetic Deadlock mod that replaces Dynamo's model with **Bassline**, an
+original character: a round orange tracksuit, white gloves and boots with mint
+tips, and a purple full-head mask with a magenta neon glyph.
 
-## Status
+Status: **beta**, see [CHANGELOG.md](CHANGELOG.md). Player-facing install
+notes are in [MODPAGE.md](MODPAGE.md).
 
-This repository contains an original 3D concept and a Blender rigging script,
-not an installable Deadlock mod yet. The model has been fitted to Dynamo's
-skeleton and exported as an FBX for ModelDoc. The FBX, Blender project, and
-Dynamo reference stay outside this repository. The FBX still needs to be
-imported and saved through ModelDoc, compiled, packaged, and tested in-game.
-It does not include Valve meshes, music, or other creators' character assets.
+## How it works
 
-## Generate the concept
+The game loads Dynamo from `models/heroes_wip/dynamo/dynamo.vmdl`. The mod
+ships a compiled model at that path. `build.ps1` builds it from the live Dynamo
+ModelDoc (decompiled) with two changes: the `body` meshes and their LODs point at the Bassline
+FBX, and the `clothes` (coat) meshes are removed. Everything else stays Dynamo's:
+the AnimGraph2 animation graph and `dynamo.vnmskel` skeleton, hitboxes, physics
+and attachments. The Bassline mesh is
+weighted to Dynamo's skeleton; the FBX carries all 227 of its bones.
 
-Run in PowerShell from the repository root:
+## Repository layout
+
+| Path | What |
+| --- | --- |
+| `reference/` | The reference art (plush photo, character drawings) and old in-game screenshots |
+| `make_bassline.py` | Blender script: models Bassline on Dynamo's joints, paints the texture, weights him; saves the `.blend` and `.fbx` |
+| `addon/` | The material (`bassline.vmat`) and its painted textures, copied into the CSDK addon by `build.ps1` |
+| `make-concept.ps1`, `concept/`, `rig_bassline_in_blender.py` | The pre-0.7 pipeline. No longer used; safe to delete |
+| `build.ps1` | Generates the ModelDoc, compiles, packs `dist/bassline_dynamo.vpk`, optionally installs |
+| `MODPAGE.md` | Description and install steps for a mod page or website |
+| `CHANGELOG.md` | Version history |
+
+## Getting Blender's FBX into Source 2 at the right size
+
+Three things in the pipeline are easy to get wrong; each one distorts or
+rescales the compiled mesh:
+
+1. **Size.** `make_bassline.py` builds the mesh around Dynamo's rest-pose
+   joints, in metres. The compiled body is 2.48 m tall (Dynamo: 2.45 m).
+2. **Units.** Blender writes metres; the Source 2 compiler reads FBX numbers as
+   inches. `build.ps1` sets `import_scale = 39.370079` on the body mesh.
+3. **Bind pose.** Every bone's rest pose is set from Dynamo's GLB. Skin-bound
+   bones are pre-rotated +90° about their X axis, because the compiler reads
+   Blender's FBX bind pose rotated −90°. Without this, the mesh is re-posed
+   and stretched.
+
+To check a build, export the compiled model with Source 2 Viewer
+(`--gltf_export_format glb`) and compare the body's bounds with Dynamo's.
+
+## Build requirements
+
+These live in `..\tools` (outside the repo, never committed: they contain
+Valve files):
+
+- `Reduced_CSDK_13`: the community Source 2 SDK, with the `bassline_dynamo`
+  addon (its materials come from `addon/` in this repo).
+- `source2viewer`: Source 2 Viewer CLI.
+- `dynamo-wip-reference`: the live Dynamo model (`models/heroes_wip/dynamo/dynamo.vmdl_c`
+  from `game\citadel\pak01_dir.vpk`), decompiled with Source 2 Viewer (`-d`) to
+  `dynamo.vmdl` plus its `.dmx` files, and exported as `dynamo.glb`
+  (`--gltf_export_format glb`) for the Blender script.
+- Blender 4.5, only to rebuild the mesh or texture. Headless (about 2 minutes):
+  `blender -b --factory-startup --python make_bassline.py`. With
+  the Microsoft Store version, use `blender-launcher.exe` from
+  `%LOCALAPPDATA%\Microsoft\WindowsApps`; it shows no console output, so check
+  that the `.fbx` in `..\tools\bassline-dynamo` has a new timestamp.
+
+## Build
 
 ```powershell
-.\make-concept.ps1
+# Only if the shape, colours or weights changed (edit make_bassline.py first):
+blender-launcher -b --factory-startup --python make_bassline.py
+.\build.ps1                 # builds dist\bassline_dynamo.vpk
+.\build.ps1 -Install        # also installs it (close Deadlock first)
 ```
 
-The generated `concept\bassline.obj` and `concept\bassline.mtl` are also included
-in the repository. Import the OBJ into Blender, keeping the MTL beside it to see the material colors.
+`-Install` overwrites the Deadlock Mod Manager entry *Bassline - a Dynamo skin* and that mod's VPK in the game's `addons` folder, backing both up to
+`dist\backup_*`. The VPK's name is read from the mod manager's `.dmm.json`
+each time, because the manager moves mods between `pakNN` slots. Change
+`-GameDir` or `-ModManagerId` if your setup differs. The mod must also be
+enabled in the mod manager, with any other Dynamo model mod disabled.
 
-After installing the community SDK and exporting the Dynamo reference GLB with
-Source 2 Viewer, run the Blender rigging script from Blender's Python Console:
+## Known issues
 
-```python
-exec(compile(open(r"C:\Repos\Mods\Deadlock\deadlock-mr-wobble-dynamo\rig_bassline_in_blender.py", encoding="utf-8").read(), "rig_bassline_in_blender.py", "exec"))
-```
+- 0.7.0 has been checked in Blender and after compiling, but not yet in game.
+- The texture has no normal map or painted shading; the game's toon lighting
+  does all the shading.
+- The belly does not use Dynamo's belly jiggle bones.
 
-The script saves `bassline_dynamo.blend` and `bassline_dynamo.fbx` under
-`C:\Repos\Mods\Deadlock\tools\bassline-dynamo`. The FBX is staged in the SDK
-addon at
-`C:\Repos\Mods\Deadlock\tools\Reduced_CSDK_13\content\citadel_addons\bassline_dynamo\models`.
-Import the FBX through ModelDoc and save the resulting model document there;
-the Resource Compiler cannot resolve a raw FBX when it is listed directly as
-a `RenderMeshFile`. Then compile and package the addon using CSDK 13.
-Coordinates are a design reference, not verified Deadlock model units.
+## Releasing
 
-## Remaining work
-
-1. Inspect Dynamo's model and skeleton using
-   [Source 2 Viewer](https://github.com/ValveResourceFormat/ValveResourceFormat).
-2. Refine the concept mesh, fit it to Dynamo, and skin it to his skeleton in
-   Blender. Check animations, hands, weapon attachments, and clipping.
-3. Use current [Deadlock community modding tools](https://deadlockmodding.pages.dev/modding-tools/csdk-13)
-   to compile and package the replacement, then test it in-game.
-
-Use cosmetic mods at your own discretion: game updates and online rules may
-change. Do not redistribute Valve's assets or third-party music without the
-appropriate rights.
+Attach `dist\bassline_dynamo.vpk` to a release or upload it with
+`MODPAGE.md` as the description. Don't redistribute Valve's assets or
+third-party music. Use cosmetic mods at your own discretion: game updates and
+online rules may change.
