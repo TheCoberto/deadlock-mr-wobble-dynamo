@@ -130,7 +130,7 @@ trouser_end = knee.lerp(ankle, 0.80)
 # How stout he is. 1.0 was 0.8.0; smaller keeps his height and joints but
 # narrows the belly, hips and chest front to back and side to side.
 GIRTH = 0.75
-BELLY = 0.88   # the belly shrinks this much more on top of GIRTH
+BELLY = 1.05   # the belly shrinks this much more on top of GIRTH
 ARM_RADII = tuple(r * 0.85 for r in (0.235, 0.175, 0.125))
 LEG_RADII = tuple(r * 0.85 for r in (0.30, 0.215, 0.15))
 
@@ -147,6 +147,8 @@ def body(centre, radii, extra=1.0):
 bm = bmesh.new()
 add_ellipsoid(bm, *body((0.0, -0.14, 1.02), (0.78, 0.64, 0.60), BELLY))        # belly
 add_ellipsoid(bm, *body((0.0, -0.22, 0.88), (0.68, 0.58, 0.48), BELLY))        # lower belly, hangs forward
+# Upper belly: not slimmed by GIRTH, because Dynamo's belly bones sit here and must stay inside him.
+add_ellipsoid(bm, (0.0, -0.24, 1.25), (0.42, 0.34, 0.36))
 add_ellipsoid(bm, *body((0.0, 0.03, 0.86), (0.64, 0.46, 0.42)))         # hips and seat
 add_ellipsoid(bm, *body((0.0, 0.00, 1.60), (0.54, 0.42, 0.36)))         # ribcage
 add_ellipsoid(bm, *body((0.0, 0.10, 1.45), (0.56, 0.36, 0.42)))         # back
