@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.10.0 – 2026-12-12 (testing)
+
+- UI art: hero portraits (card, critical, gloat, small icon, vertical), a neon
+  hero-page background and a "MR. WOBBLE" name graphic, replacing Dynamo's
+  (`make_portraits.py` renders, `make_ui.ps1` finishes, `build.ps1` packs).
+- Name: Dynamo is called "Mr. Wobble" in the game's hero-names text.
+- Bulkier to match the art (girth 0.88, fatter arms and legs, smaller mask),
+  white gloves with mint fingers, bigger cuffs.
+- Stiffer belly cloth so it no longer smears during Singularity.
+
+## 0.9.0 – 2026-12-11 (testing)
+
+- Smooth plush belly: the dents where the torso shapes met are ironed out
+  (volume-preserving smoothing), so the belly reads as one mass like the toy.
+- Track stripes follow the surface round elbows and knees without kinks, and
+  the leg stripe no longer smears onto the hip.
+- Baked ambient occlusion (`bake_ao.py`, `bassline_ao.png`): soft shade under
+  the collar, in the crotch, armpits and cuffs.
+- Material matches Dynamo's own: status-effects proxy on (stealth, debuffs and
+  the like now show on him), full outline, matte with no specular, and
+  luminance-preserving tint.
+- Size, belly cloth and weights are unchanged since the 0.8 fixes.
+
 ## 0.8.0 – 2026-12-09 (testing)
 
 - Belly jiggle: the belly is weighted to Dynamo's belly bones, and

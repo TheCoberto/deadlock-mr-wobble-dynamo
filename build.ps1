@@ -70,32 +70,35 @@ if ($source -match 'name = "clothes') { throw 'Could not remove the clothes mesh
 # Belly jiggle: simulate Dynamo's belly bones as a cloth chain, the same way his
 # bag swings. Each joint springs back towards the animated pose (goal strength)
 # and is softer further out along the chain, so the belly wobbles and settles.
+# Stiff on purpose: soft values let the belly lag and flap during fast moves such
+# as the Singularity spin. belly_1 follows the animation; stray_radius (inches)
+# caps how far a bone may drift from its animated place.
 $bellyJoints = @(
-    @('belly_1', '', 0.55, 0.15), @('belly_2', 'belly_1', 0.42, 0.12), @('belly_3', 'belly_2', 0.34, 0.10),
-    @('belly_4', 'belly_3', 0.28, 0.09), @('belly_5', 'belly_4', 0.24, 0.08), @('belly_end', 'belly_5', 0.20, 0.07))
+    @('belly_1', '', 1.0, 0.5), @('belly_2', 'belly_1', 0.85, 0.40), @('belly_3', 'belly_2', 0.75, 0.38),
+    @('belly_4', 'belly_3', 0.68, 0.36), @('belly_5', 'belly_4', 0.62, 0.34), @('belly_end', 'belly_5', 0.58, 0.32))
 $jointText = foreach ($j in $bellyJoints) {
     $parent = if ($j[1]) { "joint_parent = `"$($j[1])`"" } else { '' }
 @"
 {
 joint_name = "$($j[0])"
 $parent
-simulate = true
+simulate = $(if ($j[1]) { 'true' } else { 'false' })
 lock_translation = true
-goal_strength = $($j[2])
-goal_damping = $($j[3])
+goal_strength = $($j[2].ToString('0.0##', [Globalization.CultureInfo]::InvariantCulture))
+goal_damping = $($j[3].ToString('0.0##', [Globalization.CultureInfo]::InvariantCulture))
 gravity_z = 0.0
 twist_relax = 0.0
 world_collision = false
 world_friction = 0.0
 ground_friction = 0.0
 collision_radius = 0.0
-stray_radius = 0.0
+stray_radius = 1.5
 stray_radius_stretchiness = 0.0
 friction = 0.0
 extrude_sides = 4
 extrude_radius = 5.0
 extrude_twist = 0.0
-bend_spring = 0.0
+bend_spring = 0.6
 torsion_spring = 0.0
 extra_iterations = 3
 suspender = 0.0
@@ -114,6 +117,24 @@ Write-Host '3/5 Compiling'
     Where-Object { $_ -match 'ERROR|failed|compiled,' } | ForEach-Object { Write-Host "    $_" }
 if ($LASTEXITCODE -ne 0) { throw "Resource compiler failed ($LASTEXITCODE)" }
 
+# UI art from make_ui.ps1 (portraits, hero-page background, name). The compiler
+# only builds a lone PNG or SVG when something uses it, so a throwaway
+# stylesheet lists them all; the results are then renamed to the game's files.
+$uiRoot = Join-Path $addon 'panorama\images\heroes'
+$uiArt = @(Get-ChildItem $uiRoot -Recurse -File -Include *.png, *.svg -ErrorAction SilentlyContinue)
+if ($uiArt) {
+    $css = Join-Path $addon 'panorama\styles\mrwobble_ui.css'
+    New-Item -ItemType Directory -Force (Split-Path $css) | Out-Null
+    $rules = $uiArt | ForEach-Object -Begin { $i = 0 } -Process {
+        $relative = $_.FullName.Substring($uiRoot.Length + 1).Replace('\', '/')
+        ".ui$i { background-image: url(`"file://{images}/heroes/$relative`"); }"; $i++
+    }
+    Set-Content $css $rules -Encoding ascii
+    & (Join-Path $csdk 'game\bin\win64\resourcecompiler.exe') -nop4 -game (Join-Path $csdk 'game\citadel') $css |
+        Where-Object { $_ -match 'ERROR|failed|compiled,' } | ForEach-Object { Write-Host "    UI: $_" }
+    if ($LASTEXITCODE -ne 0) { throw "Resource compiler failed on the UI art ($LASTEXITCODE)" }
+}
+
 Write-Host '4/5 Packing VPK'
 $stage = Join-Path $env:TEMP "bassline_stage_$PID"
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
@@ -125,6 +146,29 @@ foreach ($m in $usedMaterials) {
     Get-ChildItem $compiled -Filter "${m}_vmat_g_*.vtex_c" | Copy-Item -Destination $stage
 }
 Copy-Item (Join-Path $compiled 'materials') $stage -Recurse
+# UI art: Dynamo's images were made from PSDs (sumo_card_psd.vtex_c); ours
+# compile from PNGs (sumo_card_png.vtex_c), so take the game's names.
+$uiCompiled = Join-Path $compiled 'panorama\images\heroes'
+foreach ($file in $uiArt) {
+    $relative = Split-Path $file.FullName.Substring($uiRoot.Length + 1)
+    $base = [IO.Path]::GetFileNameWithoutExtension($file.Name)
+    $from, $to = if ($file.Extension -eq '.svg') { "$base.vsvg_c", "$base.vsvg_c" } else { "${base}_png.vtex_c", "${base}_psd.vtex_c" }
+    $source = Join-Path (Join-Path $uiCompiled $relative) $from
+    if (-not (Test-Path $source)) { throw "UI art did not compile: $source" }
+    $folder = Join-Path (Join-Path $stage 'panorama\images\heroes') $relative
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    Copy-Item $source (Join-Path $folder $to)
+}
+# Name: the game's own hero-names text with Dynamo renamed, so the scoreboard,
+# kill feed and hero select say Mr. Wobble. Read fresh each build, so new heroes
+# added by game updates keep their names.
+$names = 'game\citadel\resource\localization\citadel_gc_hero_names\citadel_gc_hero_names_english.txt'
+$text = [IO.File]::ReadAllText((Join-Path $GameDir $names))
+$renamed = [regex]::Replace($text, '("(?:hero_dynamo(?:_search)?:n|Steam_RP_hero_dynamo)"\s+)"Dynamo"', '$1"Mr. Wobble"')
+if ($renamed -eq $text) { throw "Could not find Dynamo's name in $names" }
+$namesOut = Join-Path $stage ($names -replace '^game\\citadel\\', '')
+New-Item -ItemType Directory -Force (Split-Path $namesOut) | Out-Null
+[IO.File]::WriteAllText($namesOut, $renamed, [Text.UTF8Encoding]::new($false))
 New-Item -ItemType Directory -Force $dist | Out-Null
 $vpk = Join-Path $dist 'bassline_dynamo.vpk'
 & $s2v -i $stage --vpk_create $vpk | Select-Object -Last 1

@@ -129,10 +129,10 @@ sleeve_end = elbow.lerp(wrist, 0.90)
 trouser_end = knee.lerp(ankle, 0.80)
 # How stout he is. 1.0 was 0.8.0; smaller keeps his height and joints but
 # narrows the belly, hips and chest front to back and side to side.
-GIRTH = 0.75
-BELLY = 1.05   # the belly shrinks this much more on top of GIRTH
-ARM_RADII = tuple(r * 0.85 for r in (0.235, 0.175, 0.125))
-LEG_RADII = tuple(r * 0.85 for r in (0.30, 0.215, 0.15))
+GIRTH = 0.88
+BELLY = 1.08   # the belly shrinks this much more on top of GIRTH
+ARM_RADII = tuple(r * 0.97 for r in (0.235, 0.190, 0.145))
+LEG_RADII = tuple(r * 1.0 for r in (0.30, 0.225, 0.165))
 
 
 def body(centre, radii, extra=1.0):
@@ -159,11 +159,34 @@ for side in (1, -1):
     tilt = Matrix.Rotation(math.radians(-24 * side), 4, "Y")
     add_ellipsoid(bm, flip((0.27, 0.03, 1.87)), (0.31, 0.27, 0.17), tilt)     # sloping shoulder
     add_chain(bm, [flip(shoulder), flip(elbow), flip(sleeve_end)], ARM_RADII)
-    add_ring(bm, flip(sleeve_end), flip(wrist) - flip(elbow), 0.105, 0.042)   # sleeve cuff
+    add_ring(bm, flip(sleeve_end), flip(wrist) - flip(elbow), 0.135, 0.046)   # sleeve cuff
     add_chain(bm, [flip(hip), flip(knee), flip(trouser_end)], LEG_RADII)
-    add_ring(bm, flip(trouser_end), flip(ankle) - flip(knee), 0.125, 0.048)   # trouser cuff
+    add_ring(bm, flip(trouser_end), flip(ankle) - flip(knee), 0.150, 0.052)   # trouser cuff
 add_ring(bm, (0.0, -0.12, 1.955), (0.0, 0.0, 1.0), 0.275, 0.05)               # collar round the mask
 suit = finish(bm, "suit", voxel=0.014, smooth=18, triangles=32000)   # dense enough to bend smoothly
+
+# Iron out the dents where the torso shapes meet, so the belly reads as one smooth
+# plush mass like the toy. Laplacian smoothing keeps the volume; the limbs, cuffs
+# and collar are left alone.
+relax = suit.vertex_groups.new(name="relax")
+for vertex in suit.data.vertices:
+    x, y, z = vertex.co
+    ramp = lambda a, b, v: min(max((v - a) / (b - a), 0.0), 1.0) ** 2 * (3 - 2 * min(max((v - a) / (b - a), 0.0), 1.0))
+    w = ramp(0.50, 0.70, z) * (1.0 - ramp(1.70, 1.84, z)) * (1.0 - ramp(0.42, 0.60, abs(x)))
+    if w > 0.0:
+        relax.add([vertex.index], w, "REPLACE")
+bpy.ops.object.select_all(action="DESELECT")
+suit.select_set(True)
+bpy.context.view_layer.objects.active = suit
+iron = suit.modifiers.new(name="Iron", type="LAPLACIANSMOOTH")
+iron.vertex_group = "relax"
+iron.iterations = 12
+iron.lambda_factor = 1.2
+iron.lambda_border = 0.0
+iron.use_volume_preserve = True
+iron.use_normalized = True
+bpy.ops.object.modifier_apply(modifier=iron.name)
+suit.vertex_groups.remove(suit.vertex_groups["relax"])
 
 # Gloves: a palm and five fat fingers, each along Dynamo's own finger bones so
 # they curl round the gun with the animation.
@@ -200,7 +223,7 @@ for side, suffix in ((1, "L"), (-1, "R")):
 
 # Mask: a drum-shaped cowl with a soft rounded rim, sunk into the collar.
 MASK_CENTRE = Vector((0.0, -0.12, 0.0))
-MASK_RADIUS = 0.255
+MASK_RADIUS = 0.235
 MASK_BOTTOM, MASK_TOP = 1.90, head_top + 0.03
 profile = [(0.0, MASK_BOTTOM), (MASK_RADIUS * 0.98, MASK_BOTTOM), (MASK_RADIUS, MASK_BOTTOM + 0.08)]
 profile += [(MASK_RADIUS, MASK_BOTTOM + 0.08 + (MASK_TOP - 0.075 - MASK_BOTTOM - 0.08) * i / 6) for i in range(1, 7)]
@@ -346,12 +369,15 @@ def stripe(points_xyz, path, radii, toward, half_width):
     toward = np.array(toward, np.float32)
     facing = toward[None, :] - direction * (direction @ toward)[:, None]
     facing /= np.linalg.norm(facing, axis=1)[:, None]
-    across = np.cross(direction, facing)
-    lateral = np.abs(np.einsum("ij,ij->i", offset, across))
-    on_side = np.einsum("ij,ij->i", offset, facing) > 0
+    # Measure round the limb with the surface normal, which turns smoothly through
+    # elbows and knees, so the stripe runs on without kinks where segments meet.
+    normal = Nm - direction * np.einsum("ij,ij->i", Nm, direction)[:, None]
+    normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-6)[:, None]
+    angle = np.arccos(np.clip(np.einsum("ij,ij->i", normal, facing), -1.0, 1.0))
+    lateral = angle * np.maximum(distance, radius * 0.8)
     near = distance < radius * 1.22 + 0.03
     band = 1.0 - smoothstep(half_width - 0.003, half_width + 0.003, lateral)
-    return band * on_side * near, lateral
+    return band * near, lateral
 
 
 ORANGE = np.array((0.96, 0.50, 0.04), np.float32)
@@ -375,6 +401,7 @@ colour = np.zeros((len(P), 3), np.float32)
 glow = np.zeros(len(P), np.float32)
 X = np.abs(P[:, 0])          # the body is symmetric: paint one side
 Pm = np.column_stack((X, P[:, 1], P[:, 2]))
+Nm = np.column_stack((N[:, 0] * np.sign(P[:, 0] + 1e-9), N[:, 1], N[:, 2]))
 
 # Suit: orange, a touch deeper underneath, with a zip and white track stripes.
 is_suit = part == SUIT
@@ -385,7 +412,7 @@ arm_band, arm_lateral = stripe(Pm, arm_path, (0.30,) + ARM_RADII, (0.0, 0.0, 1.0
 arm_band *= X > 0.19
 leg_path = [(hip.x + 0.06, hip.y, hip.z), tuple(knee), tuple(trouser_end)]
 leg_band, leg_lateral = stripe(Pm, leg_path, LEG_RADII, (1.0, 0.0, 0.0), 0.040)
-leg_band *= P[:, 2] < hip.z - 0.05
+leg_band *= smoothstep(hip.z - 0.30, hip.z - 0.31, P[:, 2])
 band = np.maximum(arm_band, leg_band)
 edge = np.maximum(arm_band * smoothstep(0.038, 0.044, arm_lateral), leg_band * smoothstep(0.028, 0.034, leg_lateral))
 suit_colour = mix(suit_colour, WHITE, band)
@@ -432,7 +459,7 @@ def rib(centre, axis, ring_radius, thickness, ribs):
     return on_ring * (0.5 + 0.5 * np.cos(angle * ribs))
 
 
-cuffs = np.maximum(rib(sleeve_end, wrist - elbow, 0.105, 0.042, 22), rib(trouser_end, ankle - knee, 0.125, 0.048, 26))
+cuffs = np.maximum(rib(sleeve_end, wrist - elbow, 0.135, 0.046, 26), rib(trouser_end, ankle - knee, 0.150, 0.052, 30))
 cuffs = np.maximum(cuffs, rib((0.0, -0.12, 1.955), (0.0, 0.0, 1.0), 0.275, 0.05, 48))
 suit_colour = mix(suit_colour, ORANGE_DEEP, cuffs * 0.45)
 
@@ -450,7 +477,7 @@ is_glove = part == GLOVE
 knuckle_line = np.array(joint("finger_middle_0_L"), np.float32)
 palm = np.array(wrist, np.float32)
 along = (Pm - palm) @ ((knuckle_line - palm) / np.linalg.norm(knuckle_line - palm))
-glove_colour = mix(np.tile(WHITE, (len(P), 1)), MINT, smoothstep(0.150, 0.158, along))
+glove_colour = mix(np.tile(WHITE, (len(P), 1)), MINT, smoothstep(0.205, 0.213, along))
 colour[is_glove] = glove_colour[is_glove]
 is_boot = part == BOOT
 forward = (ankle.y - P[:, 1])
