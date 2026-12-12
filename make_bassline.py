@@ -566,6 +566,27 @@ material.node_tree.links.new(texture_node.outputs["Color"], shader.inputs["Base 
 shader.inputs["Roughness"].default_value = 0.8
 
 # -------------------------------------------------------------------- rig
+# Mr. Wobble's own belly bone. Dynamo's animations know nothing about it, so no
+# clip (the Singularity included) can drag it about: it simply rides spine_0,
+# and build.ps1's cloth chain swings it so the belly wobbles. It sits at the
+# middle of the belly and points forward; its tip is the simulated weight.
+WOBBLE, WOBBLE_END = "wobble_belly", "wobble_belly_end"
+bpy.ops.object.select_all(action="DESELECT")
+armature.select_set(True)
+bpy.context.view_layer.objects.active = armature
+bpy.ops.object.mode_set(mode="EDIT")
+to_local = armature.matrix_world.inverted()
+belly_centre = Vector((0.0, -0.10 * GIRTH * BELLY, 1.00))
+belly_front = Vector((0.0, -0.55 * GIRTH * BELLY, 1.00))
+wobble = armature.data.edit_bones.new(WOBBLE)
+wobble.head, wobble.tail = to_local @ belly_centre, to_local @ belly_front
+wobble.parent = armature.data.edit_bones["spine_0"]
+tip = armature.data.edit_bones.new(WOBBLE_END)
+tip.head, tip.tail = wobble.tail, to_local @ (belly_front + Vector((0.0, -0.08, 0.0)))
+tip.parent = wobble
+tip.use_connect = True
+bpy.ops.object.mode_set(mode="OBJECT")
+
 parts = [suit, mask] + gloves + boots
 for obj in parts:
     obj.data.materials.clear()
@@ -589,7 +610,10 @@ for group in [g for g in mesh.vertex_groups if g.name.startswith("PART__")]:
     mesh.vertex_groups.remove(group)
 
 FINGERS = ("thumb", "index", "middle", "ring", "pinky")
-BELLY_BONES = ("belly_1", "belly_3", "belly_5")   # Dynamo's belly chain: bumps and jiggle
+# Not Dynamo's belly chain (belly_0..5): the Singularity clip (ability_vacuum_*)
+# drags those away from his chest and apart, which tore and smeared the belly
+# ("melting slime") whenever it was weighted to them. Our own wobble bone instead.
+BELLY_BONES = (WOBBLE,)
 deform = {"pelvis", "spine_0", "main_sphere", "collar", "neck_0", "head", *BELLY_BONES}
 for s in ("L", "R"):
     deform |= {f"clavicle_{s}", f"hand_{s}", f"ankle_{s}", f"ball_{s}"}
@@ -741,10 +765,9 @@ for side, on_side in (("L", suit_left), ("R", ~suit_left)):
 # down the chain; the back and sides stay on the torso.
 front = np.clip((-points[:, 1] / (GIRTH * BELLY) + 0.05) / 0.55, 0.0, 1.0)
 belly_share = 0.95 * torso * front * smoothstep(0.42, 0.62, z) * (1.0 - smoothstep(1.30, 1.50, z))
+belly_share *= 0.85   # leave some spine in it, so the wobble is a sway, not a slide
 block *= (1.0 - belly_share)[:, None]
-inner, outer = 1.0 - smoothstep(0.25, 0.45, front), smoothstep(0.60, 0.80, front)
-for name, share in zip(BELLY_BONES, (inner, 1.0 - inner - outer, outer)):
-    block[:, column[name]] += belly_share * share
+block[:, column[WOBBLE]] += belly_share
 block /= np.maximum(block.sum(axis=1, keepdims=True), 1e-6)
 W[is_suit_vertex] = block
 # Blur the weights over the surface so nothing creases where two bones meet.

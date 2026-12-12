@@ -67,22 +67,21 @@ $source = [regex]::Replace($source,
     '\t*\{\s*_class = "RenderMeshFile"\s*name = "clothes[^"]*"\s*filename = "[^"]*"\s*children =\s*\[\s*\{[^{}]*\},\s*\]\s*\},\r?\n', '')
 $source = [regex]::Replace($source, '\t*\{\s*mesh_name = "clothes[^"]*"\s*\},\r?\n', '')
 if ($source -match 'name = "clothes') { throw 'Could not remove the clothes meshes' }
-# Belly jiggle: simulate Dynamo's belly bones as a cloth chain, the same way his
-# bag swings. Each joint springs back towards the animated pose (goal strength)
-# and is softer further out along the chain, so the belly wobbles and settles.
-# Stiff on purpose: soft values let the belly lag and flap during fast moves such
-# as the Singularity spin. belly_1 follows the animation; stray_radius (inches)
-# caps how far a bone may drift from its animated place.
+# Belly wobble: Mr. Wobble's own belly bone (wobble_belly, added by
+# make_bassline.py, parented to spine_0) is simulated as a cloth chain, the
+# same way Dynamo's bag swings. No animation keys it, so nothing (not even the
+# Singularity, which drags Dynamo's own belly_* bones apart) can tear the belly;
+# the simulation only sways it. Goal strength pulls it back to rest, damping
+# settles it, stray_radius (inches) caps how far its tip may drift.
 $bellyJoints = @(
-    @('belly_1', '', 1.0, 0.5), @('belly_2', 'belly_1', 0.85, 0.40), @('belly_3', 'belly_2', 0.75, 0.38),
-    @('belly_4', 'belly_3', 0.68, 0.36), @('belly_5', 'belly_4', 0.62, 0.34), @('belly_end', 'belly_5', 0.58, 0.32))
+    @('wobble_belly', '', 0.6, 0.25), @('wobble_belly_end', 'wobble_belly', 0.4, 0.2))
 $jointText = foreach ($j in $bellyJoints) {
     $parent = if ($j[1]) { "joint_parent = `"$($j[1])`"" } else { '' }
 @"
 {
 joint_name = "$($j[0])"
 $parent
-simulate = $(if ($j[1]) { 'true' } else { 'false' })
+simulate = true
 lock_translation = true
 goal_strength = $($j[2].ToString('0.0##', [Globalization.CultureInfo]::InvariantCulture))
 goal_damping = $($j[3].ToString('0.0##', [Globalization.CultureInfo]::InvariantCulture))
@@ -92,7 +91,7 @@ world_collision = false
 world_friction = 0.0
 ground_friction = 0.0
 collision_radius = 0.0
-stray_radius = 1.5
+stray_radius = 2.0
 stray_radius_stretchiness = 0.0
 friction = 0.0
 extrude_sides = 4
@@ -105,10 +104,14 @@ suspender = 0.0
 },
 "@
 }
-$bellyChain = "{`r`n_class = `"ClothChain`"`r`nname = `"belly`"`r`nroot_bone = `"belly_1`"`r`nchain =`r`n{`r`njoints =`r`n[`r`n$($jointText -join "`r`n")`r`n]`r`n}`r`n},`r`n"
+$bellyChain = "{`r`n_class = `"ClothChain`"`r`nname = `"belly`"`r`nroot_bone = `"wobble_belly`"`r`nchain =`r`n{`r`njoints =`r`n[`r`n$($jointText -join "`r`n")`r`n]`r`n}`r`n},`r`n"
 $chainAnchor = '(?m)^(\t*)\{(\s*_class = "ClothChain"\s*name = "bag_main")'
-if ($source -notmatch $chainAnchor) { throw 'Reference ModelDoc has no bag cloth chain to place the belly chain beside' }
-$source = [regex]::new($chainAnchor).Replace($source, { param($m) $bellyChain + $m.Groups[1].Value + '{' + $m.Groups[2].Value }, 1)
+# Set to $false to turn the belly wobble off (the belly then follows the spine).
+$useBellyCloth = $true
+if ($useBellyCloth) {
+    if ($source -notmatch $chainAnchor) { throw 'Reference ModelDoc has no bag cloth chain to place the belly chain beside' }
+    $source = [regex]::new($chainAnchor).Replace($source, { param($m) $bellyChain + $m.Groups[1].Value + '{' + $m.Groups[2].Value }, 1)
+}
 $vmdl = Join-Path $vmdlDir 'dynamo.vmdl'
 [IO.File]::WriteAllText($vmdl, $source, [Text.UTF8Encoding]::new($true))
 

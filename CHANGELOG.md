@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.0 – 2026-12-12 (testing)
+
+- Belly wobble is back, Singularity-safe: Mr. Wobble has his own belly bone
+  (`wobble_belly` + `wobble_belly_end`, parented to `spine_0`) that no Dynamo
+  animation keys, simulated by the cloth chain in `build.ps1`. Checked: the
+  bones are in the compiled skeleton, and replaying the Singularity clip in
+  Blender leaves the belly intact.
+
+## 0.10.1 – 2026-12-12 (testing)
+
+- Fixed the belly melting into "slime" during Singularity. Dynamo's own
+  Singularity animation (`ability_vacuum_*`) drags his belly bones away from
+  his chest and apart from each other, which tore Bassline's belly whenever it
+  was weighted to them. The belly now follows the spine only, and the belly
+  cloth chain is off (`$useBellyCloth` in `build.ps1`). The trade-off is no
+  belly wobble or belly-bump lunge.
+
 ## 0.10.0 – 2026-12-12 (testing)
 
 - UI art: hero portraits (card, critical, gloat, small icon, vertical), a neon
