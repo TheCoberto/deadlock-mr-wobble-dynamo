@@ -613,7 +613,10 @@ FINGERS = ("thumb", "index", "middle", "ring", "pinky")
 # Not Dynamo's belly chain (belly_0..5): the Singularity clip (ability_vacuum_*)
 # drags those away from his chest and apart, which tore and smeared the belly
 # ("melting slime") whenever it was weighted to them. Our own wobble bone instead.
-BELLY_BONES = (WOBBLE,)
+# Off for now: the wobble looked buggy in the walk cycle (see README, TODO).
+# The bone is still added; with this False nothing is weighted to it.
+USE_WOBBLE = False
+BELLY_BONES = (WOBBLE,) if USE_WOBBLE else ()
 deform = {"pelvis", "spine_0", "main_sphere", "collar", "neck_0", "head", *BELLY_BONES}
 for s in ("L", "R"):
     deform |= {f"clavicle_{s}", f"hand_{s}", f"ankle_{s}", f"ball_{s}"}
@@ -765,9 +768,10 @@ for side, on_side in (("L", suit_left), ("R", ~suit_left)):
 # down the chain; the back and sides stay on the torso.
 front = np.clip((-points[:, 1] / (GIRTH * BELLY) + 0.05) / 0.55, 0.0, 1.0)
 belly_share = 0.95 * torso * front * smoothstep(0.42, 0.62, z) * (1.0 - smoothstep(1.30, 1.50, z))
-belly_share *= 0.85   # leave some spine in it, so the wobble is a sway, not a slide
-block *= (1.0 - belly_share)[:, None]
-block[:, column[WOBBLE]] += belly_share
+if USE_WOBBLE:
+    belly_share *= 0.85   # leave some spine in it, so the wobble is a sway, not a slide
+    block *= (1.0 - belly_share)[:, None]
+    block[:, column[WOBBLE]] += belly_share
 block /= np.maximum(block.sum(axis=1, keepdims=True), 1e-6)
 W[is_suit_vertex] = block
 # Blur the weights over the surface so nothing creases where two bones meet.

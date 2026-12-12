@@ -81,10 +81,19 @@ enabled in the mod manager, with any other Dynamo model mod disabled.
 
 ## Known issues
 
-- 0.7.0 has been checked in Blender and after compiling, but not yet in game.
-- The texture has no normal map or painted shading; the game's toon lighting
-  does all the shading.
-- The belly does not use Dynamo's belly jiggle bones.
+- The texture has no normal map; shading comes from the game's toon lighting
+  and the baked ambient occlusion.
+- The belly does not use Dynamo's belly bones: his Singularity animation drags
+  them apart and tore the belly into "slime".
+
+## TODO
+
+- Belly wobble. 0.11.0 added Mr. Wobble's own `wobble_belly` bone driven by a
+  cloth chain; it survived the Singularity but looked buggy while walking, so
+  it is switched off (`USE_WOBBLE` in `make_bassline.py`, `$useBellyCloth` in
+  `build.ps1`). To retry: softer weighting (less than 0.85 of the belly on the
+  bone), higher goal strength and damping, or a shorter tip, then check the
+  walk cycle in game.
 
 ## Releasing
 

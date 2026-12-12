@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1 – 2026-12-12 (testing)
+
+- Belly wobble switched off again: it looked buggy in the walk cycle. The belly
+  follows the spine, as in 0.10.1. Retrying the wobble is a TODO in the README.
+
 ## 0.11.0 – 2026-12-12 (testing)
 
 - Belly wobble is back, Singularity-safe: Mr. Wobble has his own belly bone

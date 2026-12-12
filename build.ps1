@@ -106,8 +106,9 @@ suspender = 0.0
 }
 $bellyChain = "{`r`n_class = `"ClothChain`"`r`nname = `"belly`"`r`nroot_bone = `"wobble_belly`"`r`nchain =`r`n{`r`njoints =`r`n[`r`n$($jointText -join "`r`n")`r`n]`r`n}`r`n},`r`n"
 $chainAnchor = '(?m)^(\t*)\{(\s*_class = "ClothChain"\s*name = "bag_main")'
-# Set to $false to turn the belly wobble off (the belly then follows the spine).
-$useBellyCloth = $true
+# Off for now: the wobble looked buggy in the walk cycle (README, TODO). Set to
+# $true together with USE_WOBBLE in make_bassline.py to bring it back.
+$useBellyCloth = $false
 if ($useBellyCloth) {
     if ($source -notmatch $chainAnchor) { throw 'Reference ModelDoc has no bag cloth chain to place the belly chain beside' }
     $source = [regex]::new($chainAnchor).Replace($source, { param($m) $bellyChain + $m.Groups[1].Value + '{' + $m.Groups[2].Value }, 1)
