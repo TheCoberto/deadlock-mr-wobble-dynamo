@@ -9,17 +9,35 @@ abilities. Some clipping during extreme poses is possible.
 
 ## Install
 
-**Deadlock Mod Manager:** add `bassline_dynamo.vpk` as a local mod and enable it.
+First unzip the download. Then pick one of these two ways.
 
-**Manual:**
-1. Rename `bassline_dynamo.vpk` to a free slot such as `pak07_dir.vpk`.
-2. Put it in `Deadlock\game\citadel\addons\`.
-3. Make sure `game\citadel\gameinfo.gi` has `Game citadel/addons` in its
-   search paths (mod managers add this for you).
+### Option 1: Deadlock Mod Manager (easiest)
+
+1. Close Deadlock.
+2. In Deadlock Mod Manager, add a local mod and pick `bassline_dynamo.vpk`.
+3. Enable it, then start the game.
+
+### Option 2: Manual install
+
+1. Close Deadlock.
+2. Open the game folder: in Steam, right-click Deadlock, then
+   **Manage → Browse local files**.
+3. Go to `game\citadel\addons\`. Create the `addons` folder if it isn't there.
+4. Copy `bassline_dynamo.vpk` into it and rename it to a slot no other mod is
+   using, such as `pak07_dir.vpk`.
+5. Open `game\citadel\gameinfo.gi` in Notepad. In the `SearchPaths` section,
+   make sure this line is there, above the other `Game` lines:
+
+   ```
+   Game				citadel/addons
+   ```
+
+   If it's already there (mod managers add it), leave the file alone.
+6. Start the game and pick Dynamo.
 
 ## Uninstall
 
-Disable it in your mod manager, or delete the `pakNN_dir.vpk` you added.
+Disable it in your mod manager, or delete the `pakNN_dir.vpk` file you added.
 
 ## Notes
 
